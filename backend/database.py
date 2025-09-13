@@ -1,6 +1,6 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from models import Base
+from models import Base, PetFriendlyLocation, LocationReview
 import os
 
 # SQLite database URL
@@ -18,6 +18,29 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 def create_tables():
     """Create all tables in the database"""
     Base.metadata.create_all(bind=engine)
+    create_indexes()
+
+def create_indexes():
+    """Create indexes for better query performance"""
+    try:
+        with engine.connect() as conn:
+            # Indexes for pet_friendly_locations
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_locations_coordinates ON pet_friendly_locations(latitude, longitude)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_locations_category ON pet_friendly_locations(category)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_locations_rating ON pet_friendly_locations(avg_rating DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_locations_status ON pet_friendly_locations(status)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_locations_user_id ON pet_friendly_locations(user_id)")
+            
+            # Indexes for location_reviews
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_location_id ON location_reviews(location_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_user_id ON location_reviews(user_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_rating ON location_reviews(rating DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_created_at ON location_reviews(created_at DESC)")
+            
+            conn.commit()
+            print("Database indexes created successfully!")
+    except Exception as e:
+        print(f"Error creating indexes: {e}")
 
 def get_db():
     """Dependency to get database session"""

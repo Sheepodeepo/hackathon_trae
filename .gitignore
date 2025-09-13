@@ -7,6 +7,8 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+.env 
+
 node_modules
 dist
 dist-ssr
@@ -24,10 +26,17 @@ dist-ssr
 *.sw?
 .vite
 
+# Environment variables
+.env
+.env.test
+
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyc
+*.pyo
+*.pyd
 *.so
 .Python
 build/
@@ -47,11 +56,16 @@ wheels/
 *.egg
 PYTHONPATH
 
-# Environment variables
-.env
+# Python virtual environments
+backend/venv/
 .venv
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3

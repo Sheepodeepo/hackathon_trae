@@ -65,7 +65,7 @@ class OpenAIProvider(BaseAIProvider):
             """
         
         response = self.client.chat.completions.create(
-            model="gpt-3.5-turbo",
+            model="gpt-5-mini",
             messages=[
                 {"role": "system", "content": "You are a helpful veterinary assistant providing pet care advice. Always recommend consulting a professional veterinarian for serious health concerns."},
                 {"role": "user", "content": prompt}
@@ -83,7 +83,7 @@ class ClaudeProvider(BaseAIProvider):
         # import anthropic
         # if self.api_key:
         #     self.client = anthropic.Anthropic(api_key=self.api_key)
-        self.client = None  # Placeholder for future implementation
+        self.client = "claude-sonnet-4-20250514"  # Placeholder for future implementation
     
     def is_available(self) -> bool:
         return False  # Disabled until anthropic library is added
@@ -101,7 +101,7 @@ class GeminiProvider(BaseAIProvider):
         # if self.api_key:
         #     genai.configure(api_key=self.api_key)
         #     self.model = genai.GenerativeModel('gemini-pro')
-        self.model = None  # Placeholder for future implementation
+        self.model = "gemini-2.5-pro"  # Placeholder for future implementation
     
     def is_available(self) -> bool:
         return False  # Disabled until google-generativeai library is added
