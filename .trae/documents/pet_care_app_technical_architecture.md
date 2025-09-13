@@ -361,6 +361,250 @@ Response:
 | pagination | object | Pagination information |
 | filters_applied | object | Summary of applied filters |
 
+**Care Reminders**
+```
+POST /api/reminders
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| reminder_type | string | true | Type: 'weight', 'deworming', 'bathing', 'vaccination', 'grooming' |
+| title | string | true | Reminder title |
+| description | string | false | Reminder description |
+| frequency | string | true | 'daily', 'weekly', 'monthly', 'yearly', 'custom' |
+| frequency_value | number | false | Custom frequency value (for custom type) |
+| frequency_unit | string | false | Custom frequency unit: 'days', 'weeks', 'months' |
+| start_date | string | true | Start date (ISO format) |
+| is_active | boolean | false | Whether reminder is active (default: true) |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Reminder identifier |
+| pet_id | string | Associated pet ID |
+| reminder_type | string | Reminder type |
+| next_due_date | string | Next due date |
+| is_active | boolean | Reminder status |
+
+```
+GET /api/reminders/pet/{pet_id}
+```
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| reminders | array | List of pet reminders |
+| overdue | array | Overdue reminders |
+| upcoming | array | Upcoming reminders (next 7 days) |
+
+```
+PUT /api/reminders/{reminder_id}/complete
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| completion_date | string | true | Completion date (ISO format) |
+| notes | string | false | Completion notes |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Reminder identifier |
+| next_due_date | string | Next scheduled due date |
+| last_completed | string | Last completion date |
+
+**Diet Recommendations**
+```
+GET /api/diet/recommendations/{pet_id}
+```
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| daily_calories | number | Recommended daily calories |
+| meal_frequency | number | Recommended meals per day |
+| food_types | array | Recommended food types |
+| ingredients_to_avoid | array | Ingredients to avoid |
+| supplements | array | Recommended supplements |
+| feeding_schedule | array | Suggested feeding times |
+| portion_size | object | Portion size recommendations |
+
+```
+POST /api/diet/custom-plan
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| dietary_restrictions | array | false | List of dietary restrictions |
+| health_goals | array | false | Health goals: 'weight_loss', 'weight_gain', 'maintenance' |
+| activity_level | string | true | 'low', 'moderate', 'high' |
+| current_weight | float | true | Current weight in kg |
+| target_weight | float | false | Target weight in kg |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| plan_id | string | Diet plan identifier |
+| daily_calories | number | Customized daily calories |
+| meal_plan | object | Detailed meal plan |
+| timeline | object | Expected timeline for goals |
+
+**Exercise Plans**
+```
+GET /api/exercise/recommendations/{pet_id}
+```
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| daily_exercise_minutes | number | Recommended daily exercise |
+| exercise_types | array | Suitable exercise types |
+| intensity_level | string | Recommended intensity |
+| activities | array | Specific activity recommendations |
+| restrictions | array | Exercise restrictions |
+
+```
+POST /api/exercise/plan
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| fitness_goals | array | false | Goals: 'weight_loss', 'muscle_building', 'endurance' |
+| available_time | number | true | Available exercise time per day (minutes) |
+| owner_activity_level | string | true | Owner's activity level: 'low', 'moderate', 'high' |
+| environment | string | true | 'indoor', 'outdoor', 'both' |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| plan_id | string | Exercise plan identifier |
+| weekly_schedule | array | Weekly exercise schedule |
+| activities | array | Detailed activity instructions |
+| progress_tracking | object | Metrics to track |
+
+```
+POST /api/exercise/log
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| activity_type | string | true | Type of exercise performed |
+| duration_minutes | number | true | Exercise duration |
+| intensity | string | true | 'low', 'moderate', 'high' |
+| date | string | true | Exercise date (ISO format) |
+| notes | string | false | Additional notes |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Exercise log identifier |
+| calories_burned | number | Estimated calories burned |
+| progress_update | object | Progress towards goals |
+
+**Pet Matching**
+```
+GET /api/matching/compatible-pets/{pet_id}
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| radius | float | false | Search radius in km (default: 10) |
+| age_range | string | false | Preferred age range: 'puppy', 'adult', 'senior', 'any' |
+| size_preference | string | false | Size preference: 'small', 'medium', 'large', 'any' |
+| activity_level | string | false | Activity level match: 'low', 'moderate', 'high', 'any' |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| matches | array | Compatible pet profiles |
+| compatibility_score | number | Compatibility score (0-100) |
+| match_reasons | array | Reasons for compatibility |
+| owner_contact | object | Owner contact information (if permitted) |
+
+```
+POST /api/matching/playdate-request
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| requester_pet_id | string | true | Requesting pet ID |
+| target_pet_id | string | true | Target pet ID |
+| proposed_date | string | true | Proposed playdate date |
+| location_preference | string | false | Preferred location |
+| message | string | false | Message to other owner |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| request_id | string | Playdate request identifier |
+| status | string | Request status: 'pending', 'accepted', 'declined' |
+| created_at | string | Request creation time |
+
+**Local Events**
+```
+GET /api/events/nearby
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| latitude | float | true | User's latitude |
+| longitude | float | true | User's longitude |
+| radius | float | false | Search radius in km (default: 25) |
+| event_type | string | false | Event type filter |
+| date_from | string | false | Start date filter |
+| date_to | string | false | End date filter |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| events | array | List of nearby pet events |
+| total_count | number | Total events found |
+| categories | array | Available event categories |
+
+```
+POST /api/events
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| title | string | true | Event title |
+| description | string | true | Event description |
+| event_type | string | true | Type: 'meetup', 'training', 'competition', 'adoption', 'social' |
+| date_time | string | true | Event date and time |
+| location_name | string | true | Location name |
+| address | string | true | Event address |
+| latitude | float | true | Event latitude |
+| longitude | float | true | Event longitude |
+| max_participants | number | false | Maximum participants |
+| entry_fee | float | false | Entry fee (0 for free) |
+| pet_requirements | array | false | Pet requirements |
+| contact_info | object | true | Organizer contact information |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| event_id | string | Event identifier |
+| status | string | Event status |
+| registration_url | string | Registration link |
+
+```
+POST /api/events/{event_id}/register
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_ids | array | true | List of participating pet IDs |
+| participant_count | number | true | Number of human participants |
+| special_requirements | string | false | Special requirements or notes |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| registration_id | string | Registration identifier |
+| confirmation_code | string | Event confirmation code |
+| status | string | Registration status |
+
 ## 5. Server Architecture Diagram
 
 ```mermaid
@@ -419,10 +663,19 @@ erDiagram
     PETS ||--o{ POSTS : features
     PETS ||--o{ CARE_PLANS : has
     PETS ||--o{ SYMPTOM_ANALYSES : has
+    PETS ||--o{ CARE_REMINDERS : has
+    PETS ||--o{ DIET_PLANS : has
+    PETS ||--o{ EXERCISE_PLANS : has
+    PETS ||--o{ EXERCISE_LOGS : has
+    PETS ||--o{ PET_MATCHES : participates
+    PETS ||--o{ PLAYDATE_REQUESTS : requests
     USERS ||--o{ USER_SESSIONS : has
     USERS ||--o{ PET_FRIENDLY_LOCATIONS : submits
     USERS ||--o{ LOCATION_REVIEWS : writes
+    USERS ||--o{ PET_EVENTS : organizes
+    USERS ||--o{ EVENT_REGISTRATIONS : makes
     PET_FRIENDLY_LOCATIONS ||--o{ LOCATION_REVIEWS : receives
+    PET_EVENTS ||--o{ EVENT_REGISTRATIONS : receives
     
     USERS {
         string id PK
@@ -530,6 +783,124 @@ erDiagram
         json pet_types
         datetime created_at
         datetime updated_at
+    }
+    
+    CARE_REMINDERS {
+        string id PK
+        string pet_id FK
+        string reminder_type
+        string title
+        string description
+        string frequency
+        int frequency_value
+        string frequency_unit
+        date start_date
+        date next_due_date
+        date last_completed
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    DIET_PLANS {
+        string id PK
+        string pet_id FK
+        int daily_calories
+        int meal_frequency
+        json food_types
+        json ingredients_to_avoid
+        json supplements
+        json feeding_schedule
+        json portion_size
+        string activity_level
+        float current_weight
+        float target_weight
+        json health_goals
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    EXERCISE_PLANS {
+        string id PK
+        string pet_id FK
+        int daily_exercise_minutes
+        json exercise_types
+        string intensity_level
+        json activities
+        json restrictions
+        json fitness_goals
+        int available_time
+        string owner_activity_level
+        string environment
+        json weekly_schedule
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    EXERCISE_LOGS {
+        string id PK
+        string pet_id FK
+        string activity_type
+        int duration_minutes
+        string intensity
+        date exercise_date
+        int calories_burned
+        string notes
+        timestamp created_at
+    }
+    
+    PET_MATCHES {
+        string id PK
+        string pet_id FK
+        string matched_pet_id FK
+        int compatibility_score
+        json match_reasons
+        string status
+        timestamp created_at
+    }
+    
+    PLAYDATE_REQUESTS {
+        string id PK
+        string requester_pet_id FK
+        string target_pet_id FK
+        date proposed_date
+        string location_preference
+        string message
+        string status
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    PET_EVENTS {
+        string id PK
+        string organizer_id FK
+        string title
+        string description
+        string event_type
+        timestamp date_time
+        string location_name
+        string address
+        float latitude
+        float longitude
+        int max_participants
+        float entry_fee
+        json pet_requirements
+        json contact_info
+        string status
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    EVENT_REGISTRATIONS {
+        string id PK
+        string event_id FK
+        string user_id FK
+        json pet_ids
+        int participant_count
+        string special_requirements
+        string confirmation_code
+        string status
+        timestamp created_at
     }
 ```
 
@@ -716,6 +1087,186 @@ CREATE INDEX idx_reviews_rating ON location_reviews(rating DESC);
 CREATE INDEX idx_reviews_created_at ON location_reviews(created_at DESC);
 ```
 
+**Care Reminders Table**
+```sql
+CREATE TABLE care_reminders (
+    id TEXT PRIMARY KEY,
+    pet_id TEXT NOT NULL,
+    reminder_type TEXT NOT NULL CHECK (reminder_type IN ('weight', 'deworming', 'bathing', 'vaccination', 'grooming')),
+    title TEXT NOT NULL,
+    description TEXT,
+    frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly', 'custom')),
+    frequency_value INTEGER,
+    frequency_unit TEXT CHECK (frequency_unit IN ('days', 'weeks', 'months')),
+    start_date DATE NOT NULL,
+    next_due_date DATE NOT NULL,
+    last_completed DATE,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_care_reminders_pet_id ON care_reminders(pet_id);
+CREATE INDEX idx_care_reminders_next_due_date ON care_reminders(next_due_date);
+CREATE INDEX idx_care_reminders_type ON care_reminders(reminder_type);
+```
+
+**Diet Plans Table**
+```sql
+CREATE TABLE diet_plans (
+    id TEXT PRIMARY KEY,
+    pet_id TEXT NOT NULL,
+    daily_calories INTEGER NOT NULL,
+    meal_frequency INTEGER NOT NULL DEFAULT 2,
+    food_types TEXT, -- JSON string
+    ingredients_to_avoid TEXT, -- JSON string
+    supplements TEXT, -- JSON string
+    feeding_schedule TEXT, -- JSON string
+    portion_size TEXT, -- JSON string
+    activity_level TEXT CHECK (activity_level IN ('low', 'moderate', 'high')),
+    current_weight REAL,
+    target_weight REAL,
+    health_goals TEXT, -- JSON string
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_diet_plans_pet_id ON diet_plans(pet_id);
+```
+
+**Exercise Plans Table**
+```sql
+CREATE TABLE exercise_plans (
+    id TEXT PRIMARY KEY,
+    pet_id TEXT NOT NULL,
+    daily_exercise_minutes INTEGER NOT NULL,
+    exercise_types TEXT, -- JSON string
+    intensity_level TEXT CHECK (intensity_level IN ('low', 'moderate', 'high')),
+    activities TEXT, -- JSON string
+    restrictions TEXT, -- JSON string
+    fitness_goals TEXT, -- JSON string
+    available_time INTEGER NOT NULL,
+    owner_activity_level TEXT CHECK (owner_activity_level IN ('low', 'moderate', 'high')),
+    environment TEXT CHECK (environment IN ('indoor', 'outdoor', 'both')),
+    weekly_schedule TEXT, -- JSON string
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_exercise_plans_pet_id ON exercise_plans(pet_id);
+```
+
+**Exercise Logs Table**
+```sql
+CREATE TABLE exercise_logs (
+    id TEXT PRIMARY KEY,
+    pet_id TEXT NOT NULL,
+    activity_type TEXT NOT NULL,
+    duration_minutes INTEGER NOT NULL,
+    intensity TEXT CHECK (intensity IN ('low', 'moderate', 'high')),
+    exercise_date DATE NOT NULL,
+    calories_burned INTEGER,
+    notes TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_exercise_logs_pet_id ON exercise_logs(pet_id);
+CREATE INDEX idx_exercise_logs_date ON exercise_logs(exercise_date DESC);
+```
+
+**Pet Matches Table**
+```sql
+CREATE TABLE pet_matches (
+    id TEXT PRIMARY KEY,
+    pet_id TEXT NOT NULL,
+    matched_pet_id TEXT NOT NULL,
+    compatibility_score INTEGER CHECK (compatibility_score >= 0 AND compatibility_score <= 100),
+    match_reasons TEXT, -- JSON string
+    status TEXT DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'blocked')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE,
+    FOREIGN KEY (matched_pet_id) REFERENCES pets(id) ON DELETE CASCADE,
+    UNIQUE(pet_id, matched_pet_id)
+);
+
+CREATE INDEX idx_pet_matches_pet_id ON pet_matches(pet_id);
+CREATE INDEX idx_pet_matches_matched_pet_id ON pet_matches(matched_pet_id);
+```
+
+**Playdate Requests Table**
+```sql
+CREATE TABLE playdate_requests (
+    id TEXT PRIMARY KEY,
+    requester_pet_id TEXT NOT NULL,
+    target_pet_id TEXT NOT NULL,
+    proposed_date DATE NOT NULL,
+    location_preference TEXT,
+    message TEXT,
+    status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined', 'cancelled')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (requester_pet_id) REFERENCES pets(id) ON DELETE CASCADE,
+    FOREIGN KEY (target_pet_id) REFERENCES pets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_playdate_requests_requester ON playdate_requests(requester_pet_id);
+CREATE INDEX idx_playdate_requests_target ON playdate_requests(target_pet_id);
+CREATE INDEX idx_playdate_requests_status ON playdate_requests(status);
+```
+
+**Pet Events Table**
+```sql
+CREATE TABLE pet_events (
+    id TEXT PRIMARY KEY,
+    organizer_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    event_type TEXT NOT NULL CHECK (event_type IN ('meetup', 'training', 'competition', 'adoption', 'social')),
+    date_time DATETIME NOT NULL,
+    location_name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    max_participants INTEGER,
+    entry_fee REAL DEFAULT 0,
+    pet_requirements TEXT, -- JSON string
+    contact_info TEXT NOT NULL, -- JSON string
+    status TEXT DEFAULT 'active' CHECK (status IN ('active', 'cancelled', 'completed')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (organizer_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_pet_events_organizer ON pet_events(organizer_id);
+CREATE INDEX idx_pet_events_date_time ON pet_events(date_time);
+CREATE INDEX idx_pet_events_coordinates ON pet_events(latitude, longitude);
+```
+
+**Event Registrations Table**
+```sql
+CREATE TABLE event_registrations (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    pet_ids TEXT NOT NULL, -- JSON string
+    participant_count INTEGER NOT NULL DEFAULT 1,
+    special_requirements TEXT,
+    confirmation_code TEXT UNIQUE NOT NULL,
+    status TEXT DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled', 'attended')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (event_id) REFERENCES pet_events(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE(event_id, user_id)
+);
+
+CREATE INDEX idx_event_registrations_event ON event_registrations(event_id);
+CREATE INDEX idx_event_registrations_user ON event_registrations(user_id);
+```
+
 **Triggers for Rating Updates**
 ```sql
 -- Trigger to update average rating when review is added
@@ -797,4 +1348,54 @@ INSERT INTO location_reviews (id, location_id, user_id, rating, comment, visit_d
 VALUES 
 ('rev1', 'loc1', 'user1', 4.5, 'Great place for dogs to run and play. Very clean and well-maintained.', '2024-01-15', '["dog"]'),
 ('rev2', 'loc2', 'user1', 5.0, 'Amazing pet-friendly cafe! My dog loved the special treats.', '2024-01-10', '["dog"]');
+
+-- Sample care reminders
+INSERT INTO care_reminders (id, pet_id, reminder_type, title, frequency, start_date, next_due_date, is_active) VALUES
+('rem1', 'pet1', 'vaccination', 'Annual Vaccination', 'yearly', '2024-01-15', '2025-01-15', true),
+('rem2', 'pet1', 'deworming', 'Quarterly Deworming', 'custom', '2024-01-01', '2024-04-01', true),
+('rem3', 'pet2', 'bathing', 'Monthly Bath', 'monthly', '2024-01-01', '2024-02-01', true),
+('rem4', 'pet3', 'weight', 'Weekly Weight Check', 'weekly', '2024-01-01', '2024-01-08', true);
+
+-- Sample diet plans
+INSERT INTO diet_plans (id, pet_id, daily_calories, meal_frequency, activity_level, current_weight, target_weight) VALUES
+('diet1', 'pet1', 1200, 2, 'moderate', 25.5, 23.0),
+('diet2', 'pet2', 800, 3, 'high', 8.2, 8.5),
+('diet3', 'pet3', 600, 2, 'low', 4.1, 4.0);
+
+-- Sample exercise plans
+INSERT INTO exercise_plans (id, pet_id, daily_exercise_minutes, intensity_level, available_time, owner_activity_level, environment) VALUES
+('ex1', 'pet1', 60, 'moderate', 90, 'moderate', 'both'),
+('ex2', 'pet2', 45, 'high', 60, 'high', 'outdoor'),
+('ex3', 'pet3', 20, 'low', 30, 'low', 'indoor');
+
+-- Sample exercise logs
+INSERT INTO exercise_logs (id, pet_id, activity_type, duration_minutes, intensity, exercise_date, calories_burned) VALUES
+('log1', 'pet1', 'Walking', 30, 'moderate', '2024-01-15', 150),
+('log2', 'pet1', 'Playing fetch', 20, 'high', '2024-01-15', 120),
+('log3', 'pet2', 'Running', 25, 'high', '2024-01-15', 200),
+('log4', 'pet3', 'Indoor play', 15, 'low', '2024-01-15', 50);
+
+-- Sample pet matches
+INSERT INTO pet_matches (id, pet_id, matched_pet_id, compatibility_score, status) VALUES
+('match1', 'pet1', 'pet2', 85, 'active'),
+('match2', 'pet2', 'pet3', 70, 'active'),
+('match3', 'pet1', 'pet3', 60, 'active');
+
+-- Sample playdate requests
+INSERT INTO playdate_requests (id, requester_pet_id, target_pet_id, proposed_date, location_preference, message, status) VALUES
+('req1', 'pet1', 'pet2', '2024-01-20', 'Central Park', 'Would love to have our dogs play together!', 'pending'),
+('req2', 'pet2', 'pet3', '2024-01-22', 'Local dog park', 'My dog is very friendly and loves to play.', 'accepted');
+
+-- Sample pet events
+INSERT INTO pet_events (id, organizer_id, title, description, event_type, date_time, location_name, address, latitude, longitude, max_participants, entry_fee, status) VALUES
+('event1', 'user1', 'Weekend Dog Meetup', 'Casual meetup for dogs and their owners', 'meetup', '2024-01-27 14:00:00', 'Riverside Park', '123 Park Ave, City', 40.7829, -73.9654, 20, 0, 'active'),
+('event2', 'user2', 'Basic Obedience Training', 'Learn basic commands and training techniques', 'training', '2024-02-03 10:00:00', 'Pet Training Center', '456 Main St, City', 40.7589, -73.9851, 10, 25.00, 'active'),
+('event3', 'user3', 'Annual Pet Adoption Fair', 'Find your new best friend!', 'adoption', '2024-02-10 11:00:00', 'Community Center', '789 Community Blvd, City', 40.7505, -73.9934, 100, 0, 'active');
+
+-- Sample event registrations
+INSERT INTO event_registrations (id, event_id, user_id, pet_ids, participant_count, confirmation_code, status) VALUES
+('reg1', 'event1', 'user2', '["pet2"]', 1, 'CONF001', 'confirmed'),
+('reg2', 'event1', 'user3', '["pet3"]', 1, 'CONF002', 'confirmed'),
+('reg3', 'event2', 'user1', '["pet1"]', 1, 'CONF003', 'confirmed'),
+('reg4', 'event3', 'user1', '[]', 2, 'CONF004', 'confirmed');
 ```

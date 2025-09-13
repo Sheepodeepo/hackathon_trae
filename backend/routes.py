@@ -805,3 +805,823 @@ async def geocode_address(
     if not coordinates:
         raise HTTPException(status_code=404, detail="Address not found")
     return coordinates
+
+# Care Reminders endpoints
+@router.get("/care-reminders", response_model=List[dict])
+async def get_care_reminders(
+    pet_id: Optional[str] = None,
+    reminder_type: Optional[str] = None,
+    status: Optional[str] = None,
+    upcoming_days: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get care reminders for user's pets"""
+    from care_reminder_service import care_reminder_service
+    
+    reminders = care_reminder_service.get_user_reminders(
+        db=db,
+        user_id=current_user.id,
+        pet_id=pet_id,
+        reminder_type=reminder_type,
+        status=status,
+        upcoming_days=upcoming_days
+    )
+    return reminders
+
+@router.post("/care-reminders", response_model=dict)
+async def create_care_reminder(
+    reminder_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new care reminder"""
+    from care_reminder_service import care_reminder_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == reminder_data["pet_id"],
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    reminder = care_reminder_service.create_reminder(
+        db=db,
+        pet_id=reminder_data["pet_id"],
+        reminder_type=reminder_data["reminder_type"],
+        title=reminder_data["title"],
+        description=reminder_data.get("description"),
+        due_date=reminder_data["due_date"],
+        frequency=reminder_data.get("frequency"),
+        frequency_value=reminder_data.get("frequency_value")
+    )
+    return reminder
+
+@router.put("/care-reminders/{reminder_id}/complete", response_model=dict)
+async def complete_care_reminder(
+    reminder_id: str,
+    completion_notes: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Mark a care reminder as completed"""
+    from care_reminder_service import care_reminder_service
+    
+    # Verify reminder belongs to user's pet
+    reminder = db.query(CareReminder).join(Pet).filter(
+        CareReminder.id == reminder_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not reminder:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    
+    updated_reminder = care_reminder_service.complete_reminder(
+        db=db,
+        reminder_id=reminder_id,
+        completion_notes=completion_notes
+    )
+    return updated_reminder
+
+@router.delete("/care-reminders/{reminder_id}")
+async def delete_care_reminder(
+    reminder_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Delete a care reminder"""
+    from care_reminder_service import care_reminder_service
+    
+    # Verify reminder belongs to user's pet
+    reminder = db.query(CareReminder).join(Pet).filter(
+        CareReminder.id == reminder_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not reminder:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    
+    success = care_reminder_service.delete_reminder(db=db, reminder_id=reminder_id)
+    if not success:
+        raise HTTPException(status_code=400, detail="Failed to delete reminder")
+    
+    return {"message": "Reminder deleted successfully"}
+
+@router.get("/care-reminders/stats", response_model=dict)
+async def get_care_reminder_stats(
+    pet_id: Optional[str] = None,
+    days: int = 30,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get care reminder statistics"""
+    from care_reminder_service import care_reminder_service
+    
+    stats = care_reminder_service.get_reminder_stats(
+        db=db,
+        user_id=current_user.id,
+        pet_id=pet_id,
+        days=days
+    )
+    return stats
+
+# Diet Recommendations endpoints
+@router.get("/diet-recommendations", response_model=List[dict])
+async def get_diet_recommendations(
+    pet_id: Optional[str] = None,
+    food_type: Optional[str] = None,
+    veterinarian_approved: Optional[bool] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get diet recommendations for user's pets"""
+    from diet_recommendation_service import diet_recommendation_service
+    
+    recommendations = diet_recommendation_service.get_user_recommendations(
+        db=db,
+        user_id=current_user.id,
+        pet_id=pet_id,
+        food_type=food_type,
+        veterinarian_approved=veterinarian_approved
+    )
+    return recommendations
+
+@router.post("/diet-recommendations", response_model=dict)
+async def create_diet_recommendation(
+    recommendation_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new diet recommendation"""
+    from diet_recommendation_service import diet_recommendation_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == recommendation_data["pet_id"],
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    recommendation = diet_recommendation_service.create_recommendation(
+        db=db,
+        pet_id=recommendation_data["pet_id"],
+        food_type=recommendation_data["food_type"],
+        brand=recommendation_data["brand"],
+        amount_per_day=recommendation_data["amount_per_day"],
+        feeding_frequency=recommendation_data["feeding_frequency"],
+        calories_per_day=recommendation_data["calories_per_day"],
+        ingredients=recommendation_data["ingredients"],
+        nutritional_info=recommendation_data["nutritional_info"],
+        special_instructions=recommendation_data.get("special_instructions"),
+        veterinarian_approved=recommendation_data.get("veterinarian_approved", False)
+    )
+    return recommendation
+
+@router.put("/diet-recommendations/{recommendation_id}", response_model=dict)
+async def update_diet_recommendation(
+    recommendation_id: str,
+    update_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update a diet recommendation"""
+    from diet_recommendation_service import diet_recommendation_service
+    
+    # Verify recommendation belongs to user's pet
+    recommendation = db.query(DietRecommendation).join(Pet).filter(
+        DietRecommendation.id == recommendation_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not recommendation:
+        raise HTTPException(status_code=404, detail="Recommendation not found")
+    
+    updated_recommendation = diet_recommendation_service.update_recommendation(
+        db=db,
+        recommendation_id=recommendation_id,
+        **update_data
+    )
+    return updated_recommendation
+
+@router.delete("/diet-recommendations/{recommendation_id}")
+async def deactivate_diet_recommendation(
+    recommendation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Deactivate a diet recommendation"""
+    from diet_recommendation_service import diet_recommendation_service
+    
+    # Verify recommendation belongs to user's pet
+    recommendation = db.query(DietRecommendation).join(Pet).filter(
+        DietRecommendation.id == recommendation_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not recommendation:
+        raise HTTPException(status_code=404, detail="Recommendation not found")
+    
+    success = diet_recommendation_service.deactivate_recommendation(
+        db=db,
+        recommendation_id=recommendation_id
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail="Failed to deactivate recommendation")
+    
+    return {"message": "Recommendation deactivated successfully"}
+
+@router.get("/pets/{pet_id}/nutritional-analysis", response_model=dict)
+async def get_nutritional_analysis(
+    pet_id: str,
+    days: int = 7,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get nutritional analysis for a pet"""
+    from diet_recommendation_service import diet_recommendation_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    analysis = diet_recommendation_service.get_nutritional_analysis(
+        db=db,
+        pet_id=pet_id,
+        days=days
+    )
+    return analysis
+
+@router.get("/pets/{pet_id}/feeding-schedule", response_model=List[dict])
+async def get_feeding_schedule(
+    pet_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get feeding schedule for a pet"""
+    from diet_recommendation_service import diet_recommendation_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    schedule = diet_recommendation_service.generate_feeding_schedule(
+        db=db,
+        pet_id=pet_id
+    )
+    return schedule
+
+# Exercise Plans endpoints
+@router.get("/exercise-plans", response_model=List[dict])
+async def get_exercise_plans(
+    pet_id: Optional[str] = None,
+    exercise_type: Optional[str] = None,
+    intensity: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get exercise plans for user's pets"""
+    from exercise_service import exercise_service
+    
+    plans = exercise_service.get_user_exercise_plans(
+        db=db,
+        user_id=current_user.id,
+        pet_id=pet_id,
+        exercise_type=exercise_type,
+        intensity=intensity
+    )
+    return plans
+
+@router.post("/exercise-plans", response_model=dict)
+async def create_exercise_plan(
+    plan_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new exercise plan"""
+    from exercise_service import exercise_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == plan_data["pet_id"],
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    plan = exercise_service.create_exercise_plan(
+        db=db,
+        pet_id=plan_data["pet_id"],
+        plan_name=plan_data["plan_name"],
+        exercise_type=plan_data["exercise_type"],
+        duration_minutes=plan_data["duration_minutes"],
+        intensity=plan_data["intensity"],
+        frequency_per_week=plan_data["frequency_per_week"],
+        description=plan_data.get("description"),
+        goals=plan_data.get("goals"),
+        veterinarian_approved=plan_data.get("veterinarian_approved", False)
+    )
+    return plan
+
+@router.put("/exercise-plans/{plan_id}", response_model=dict)
+async def update_exercise_plan(
+    plan_id: str,
+    update_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update an exercise plan"""
+    from exercise_service import exercise_service
+    
+    # Verify plan belongs to user's pet
+    plan = db.query(ExercisePlan).join(Pet).filter(
+        ExercisePlan.id == plan_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Exercise plan not found")
+    
+    updated_plan = exercise_service.update_exercise_plan(
+        db=db,
+        plan_id=plan_id,
+        **update_data
+    )
+    return updated_plan
+
+@router.delete("/exercise-plans/{plan_id}")
+async def deactivate_exercise_plan(
+    plan_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Deactivate an exercise plan"""
+    from exercise_service import exercise_service
+    
+    # Verify plan belongs to user's pet
+    plan = db.query(ExercisePlan).join(Pet).filter(
+        ExercisePlan.id == plan_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Exercise plan not found")
+    
+    success = exercise_service.deactivate_exercise_plan(
+        db=db,
+        plan_id=plan_id
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail="Failed to deactivate plan")
+    
+    return {"message": "Exercise plan deactivated successfully"}
+
+@router.post("/exercise-logs", response_model=dict)
+async def log_exercise(
+    log_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Log an exercise session"""
+    from exercise_service import exercise_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == log_data["pet_id"],
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    log = exercise_service.log_exercise(
+        db=db,
+        pet_id=log_data["pet_id"],
+        exercise_plan_id=log_data.get("exercise_plan_id"),
+        exercise_type=log_data["exercise_type"],
+        duration_minutes=log_data["duration_minutes"],
+        intensity=log_data["intensity"],
+        notes=log_data.get("notes"),
+        calories_burned=log_data.get("calories_burned"),
+        distance_km=log_data.get("distance_km")
+    )
+    return log
+
+@router.get("/pets/{pet_id}/exercise-logs", response_model=List[dict])
+async def get_exercise_logs(
+    pet_id: str,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    exercise_type: Optional[str] = None,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get exercise logs for a pet"""
+    from exercise_service import exercise_service
+    from datetime import datetime
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    # Parse dates
+    start_dt = datetime.fromisoformat(start_date) if start_date else None
+    end_dt = datetime.fromisoformat(end_date) if end_date else None
+    
+    logs = exercise_service.get_exercise_logs(
+        db=db,
+        pet_id=pet_id,
+        start_date=start_dt,
+        end_date=end_dt,
+        exercise_type=exercise_type,
+        limit=limit
+    )
+    return logs
+
+@router.get("/pets/{pet_id}/exercise-stats", response_model=dict)
+async def get_exercise_stats(
+    pet_id: str,
+    days: int = 30,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get exercise statistics for a pet"""
+    from exercise_service import exercise_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    stats = exercise_service.get_exercise_stats(
+        db=db,
+        pet_id=pet_id,
+        days=days
+    )
+    return stats
+
+@router.get("/pets/{pet_id}/exercise-schedule", response_model=dict)
+async def get_exercise_schedule(
+    pet_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get weekly exercise schedule for a pet"""
+    from exercise_service import exercise_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    schedule = exercise_service.get_weekly_exercise_schedule(
+        db=db,
+        pet_id=pet_id
+    )
+    return schedule
+
+# Pet Matching endpoints
+@router.get("/pets/{pet_id}/matches", response_model=List[dict])
+async def find_pet_matches(
+    pet_id: str,
+    radius_km: float = 50.0,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Find compatible pets for matching"""
+    from pet_matching_service import pet_matching_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    matches = pet_matching_service.find_compatible_pets(
+        db=db,
+        pet_id=pet_id,
+        radius_km=radius_km,
+        limit=limit
+    )
+    return matches
+
+@router.post("/pet-matches", response_model=dict)
+async def create_pet_match(
+    match_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new pet match"""
+    from pet_matching_service import pet_matching_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == match_data["pet_id"],
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    match = pet_matching_service.create_pet_match(
+        db=db,
+        pet_id=match_data["pet_id"],
+        matched_pet_id=match_data["matched_pet_id"],
+        match_type=match_data.get("match_type", "playdate")
+    )
+    return match
+
+@router.get("/pets/{pet_id}/match-history", response_model=List[dict])
+async def get_pet_match_history(
+    pet_id: str,
+    status: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get match history for a pet"""
+    from pet_matching_service import pet_matching_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    matches = pet_matching_service.get_pet_matches(
+        db=db,
+        pet_id=pet_id,
+        status=status
+    )
+    return matches
+
+@router.put("/pet-matches/{match_id}", response_model=dict)
+async def update_pet_match(
+    match_id: str,
+    update_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update a pet match status"""
+    from pet_matching_service import pet_matching_service
+    
+    # Verify match belongs to user's pet
+    match = db.query(PetMatch).join(Pet, or_(
+        Pet.id == PetMatch.pet_id,
+        Pet.id == PetMatch.matched_pet_id
+    )).filter(
+        PetMatch.id == match_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not match:
+        raise HTTPException(status_code=404, detail="Match not found")
+    
+    updated_match = pet_matching_service.update_match_status(
+        db=db,
+        match_id=match_id,
+        status=update_data["status"],
+        notes=update_data.get("notes")
+    )
+    return updated_match
+
+@router.get("/pets/{pet_id}/match-stats", response_model=dict)
+async def get_pet_match_stats(
+    pet_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get matching statistics for a pet"""
+    from pet_matching_service import pet_matching_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    stats = pet_matching_service.get_match_statistics(
+        db=db,
+        pet_id=pet_id
+    )
+    return stats
+
+# Local Events endpoints
+@router.get("/events", response_model=List[dict])
+async def get_local_events(
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    radius_km: float = 50.0,
+    event_type: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    pet_type: Optional[str] = None,
+    limit: int = 50,
+    db: Session = Depends(get_db)
+):
+    """Get local events with optional filters"""
+    from local_events_service import local_events_service
+    from datetime import datetime
+    
+    # Parse dates
+    start_dt = datetime.fromisoformat(start_date) if start_date else None
+    end_dt = datetime.fromisoformat(end_date) if end_date else None
+    
+    events = local_events_service.get_events(
+        db=db,
+        latitude=latitude,
+        longitude=longitude,
+        radius_km=radius_km,
+        event_type=event_type,
+        start_date=start_dt,
+        end_date=end_dt,
+        pet_type=pet_type,
+        limit=limit
+    )
+    return events
+
+@router.post("/events", response_model=dict)
+async def create_local_event(
+    event_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new local event"""
+    from local_events_service import local_events_service
+    from datetime import datetime
+    
+    # Parse datetime strings
+    event_data['start_time'] = datetime.fromisoformat(event_data['start_time'])
+    event_data['end_time'] = datetime.fromisoformat(event_data['end_time'])
+    
+    event = local_events_service.create_event(
+        db=db,
+        organizer_id=current_user.id,
+        **event_data
+    )
+    return event
+
+@router.get("/events/{event_id}", response_model=dict)
+async def get_event_details(
+    event_id: str,
+    db: Session = Depends(get_db)
+):
+    """Get detailed information about a specific event"""
+    from local_events_service import local_events_service
+    
+    event = local_events_service.get_event_details(
+        db=db,
+        event_id=event_id
+    )
+    
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    
+    return event
+
+@router.post("/events/{event_id}/register", response_model=dict)
+async def register_for_event(
+    event_id: str,
+    registration_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Register a pet for an event"""
+    from local_events_service import local_events_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == registration_data["pet_id"],
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    try:
+        registration = local_events_service.register_for_event(
+            db=db,
+            event_id=event_id,
+            pet_id=registration_data["pet_id"],
+            notes=registration_data.get("notes")
+        )
+        return registration
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.delete("/events/{event_id}/register/{pet_id}")
+async def cancel_event_registration(
+    event_id: str,
+    pet_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Cancel a pet's registration for an event"""
+    from local_events_service import local_events_service
+    
+    # Verify pet belongs to user
+    pet = db.query(Pet).filter(
+        Pet.id == pet_id,
+        Pet.user_id == current_user.id
+    ).first()
+    if not pet:
+        raise HTTPException(status_code=404, detail="Pet not found")
+    
+    success = local_events_service.cancel_registration(
+        db=db,
+        event_id=event_id,
+        pet_id=pet_id
+    )
+    
+    if not success:
+        raise HTTPException(status_code=404, detail="Registration not found")
+    
+    return {"message": "Registration cancelled successfully"}
+
+@router.get("/my-events", response_model=List[dict])
+async def get_my_events(
+    include_past: bool = False,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get events that the user's pets are registered for"""
+    from local_events_service import local_events_service
+    
+    events = local_events_service.get_user_events(
+        db=db,
+        user_id=current_user.id,
+        include_past=include_past
+    )
+    return events
+
+@router.put("/events/{event_id}", response_model=dict)
+async def update_event(
+    event_id: str,
+    update_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update an event (only by organizer)"""
+    from local_events_service import local_events_service
+    
+    event = local_events_service.update_event(
+        db=db,
+        event_id=event_id,
+        organizer_id=current_user.id,
+        **update_data
+    )
+    
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found or not authorized")
+    
+    return event
+
+@router.delete("/events/{event_id}")
+async def cancel_event(
+    event_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Cancel an event (only by organizer)"""
+    from local_events_service import local_events_service
+    
+    success = local_events_service.cancel_event(
+        db=db,
+        event_id=event_id,
+        organizer_id=current_user.id
+    )
+    
+    if not success:
+        raise HTTPException(status_code=404, detail="Event not found or not authorized")
+    
+    return {"message": "Event cancelled successfully"}
+
+@router.get("/my-event-stats", response_model=dict)
+async def get_my_event_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get statistics for events organized by the current user"""
+    from local_events_service import local_events_service
+    
+    stats = local_events_service.get_event_statistics(
+        db=db,
+        organizer_id=current_user.id
+    )
+    return stats

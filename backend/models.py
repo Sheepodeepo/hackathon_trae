@@ -158,3 +158,143 @@ class LocationReview(Base):
     # Relationships
     location = relationship("PetFriendlyLocation", back_populates="reviews")
     reviewer = relationship("User")
+
+class CareReminder(Base):
+    __tablename__ = "care_reminders"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    pet_id = Column(String, ForeignKey("pets.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    reminder_type = Column(String, nullable=False)  # 'vaccination', 'checkup', 'medication', 'grooming', 'custom'
+    due_date = Column(DateTime, nullable=False)
+    frequency = Column(String, nullable=True)  # 'once', 'daily', 'weekly', 'monthly', 'yearly'
+    is_completed = Column(Boolean, default=False)
+    is_active = Column(Boolean, default=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    pet = relationship("Pet")
+    user = relationship("User")
+
+class DietRecommendation(Base):
+    __tablename__ = "diet_recommendations"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    pet_id = Column(String, ForeignKey("pets.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    food_type = Column(String, nullable=False)  # 'dry', 'wet', 'raw', 'treats'
+    brand = Column(String, nullable=True)
+    daily_amount = Column(Float, nullable=False)  # in grams or cups
+    feeding_times = Column(Text, nullable=True)  # JSON string: ["08:00", "18:00"]
+    special_instructions = Column(Text, nullable=True)
+    calories_per_day = Column(Float, nullable=True)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    pet = relationship("Pet")
+    user = relationship("User")
+
+class ExercisePlan(Base):
+    __tablename__ = "exercise_plans"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    pet_id = Column(String, ForeignKey("pets.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    plan_name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    exercise_type = Column(String, nullable=False)  # 'walk', 'run', 'play', 'training', 'swimming'
+    duration_minutes = Column(Integer, nullable=False)
+    intensity = Column(String, nullable=False)  # 'low', 'medium', 'high'
+    frequency_per_week = Column(Integer, nullable=False)
+    schedule = Column(Text, nullable=True)  # JSON string: {"monday": "08:00", "wednesday": "18:00"}
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    pet = relationship("Pet")
+    user = relationship("User")
+    exercise_logs = relationship("ExerciseLog", back_populates="exercise_plan")
+
+class ExerciseLog(Base):
+    __tablename__ = "exercise_logs"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    exercise_plan_id = Column(String, ForeignKey("exercise_plans.id"), nullable=False)
+    pet_id = Column(String, ForeignKey("pets.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    exercise_date = Column(DateTime, nullable=False)
+    actual_duration = Column(Integer, nullable=False)  # in minutes
+    notes = Column(Text, nullable=True)
+    calories_burned = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # Relationships
+    exercise_plan = relationship("ExercisePlan", back_populates="exercise_logs")
+    pet = relationship("Pet")
+    user = relationship("User")
+
+class PetMatch(Base):
+    __tablename__ = "pet_matches"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    pet1_id = Column(String, ForeignKey("pets.id"), nullable=False)
+    pet2_id = Column(String, ForeignKey("pets.id"), nullable=False)
+    compatibility_score = Column(Float, nullable=False)  # 0-100
+    match_factors = Column(Text, nullable=True)  # JSON string: ["age_compatible", "size_compatible"]
+    status = Column(String, default="pending")  # 'pending', 'accepted', 'declined'
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    pet1 = relationship("Pet", foreign_keys=[pet1_id])
+    pet2 = relationship("Pet", foreign_keys=[pet2_id])
+
+class LocalEvent(Base):
+    __tablename__ = "local_events"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    organizer_id = Column(String, ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    event_type = Column(String, nullable=False)  # 'meetup', 'training', 'competition', 'social', 'educational'
+    location_name = Column(String, nullable=False)
+    address = Column(String, nullable=False)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    start_time = Column(DateTime, nullable=False)
+    end_time = Column(DateTime, nullable=False)
+    max_participants = Column(Integer, nullable=True)
+    current_participants = Column(Integer, default=0)
+    pet_types_allowed = Column(Text, nullable=True)  # JSON string: ["dog", "cat"]
+    requirements = Column(Text, nullable=True)
+    contact_info = Column(String, nullable=True)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    organizer = relationship("User")
+    participants = relationship("EventParticipant", back_populates="event")
+
+class EventParticipant(Base):
+    __tablename__ = "event_participants"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    event_id = Column(String, ForeignKey("local_events.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    pet_id = Column(String, ForeignKey("pets.id"), nullable=True)
+    status = Column(String, default="registered")  # 'registered', 'attended', 'cancelled'
+    registration_date = Column(DateTime, default=datetime.utcnow)
+    notes = Column(Text, nullable=True)
+    
+    # Relationships
+    event = relationship("LocalEvent", back_populates="participants")
+    user = relationship("User")
+    pet = relationship("Pet")
