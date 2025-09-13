@@ -6,11 +6,12 @@ from pydantic import BaseModel, EmailStr
 from datetime import datetime, timedelta
 
 from database import get_db
-from models import Pet, HealthLog, User, Post, UserSession, CarePlan, SymptomAnalysis
+from models import Pet, HealthLog, User, Post, UserSession, CarePlan, SymptomAnalysis, PetFriendlyLocation, LocationReview
 from ai_service import ai_service
 from auth_service import AuthService
 from analytics_service import AnalyticsService
 from advanced_ai_service import AdvancedAIService
+from location_service import location_service
 
 # Create API router
 router = APIRouter()
@@ -148,6 +149,72 @@ class CarePlanResponse(BaseModel):
     status: str
     created_at: str
 
+# Location models
+class LocationCreate(BaseModel):
+    name: str
+    address: str
+    latitude: float
+    longitude: float
+    category: str
+    description: Optional[str] = None
+    phone: Optional[str] = None
+    website: Optional[str] = None
+    amenities: Optional[List[str]] = None
+    photos: Optional[List[str]] = None
+
+class LocationResponse(BaseModel):
+    id: str
+    name: str
+    address: str
+    coordinates: dict
+    category: str
+    description: Optional[str]
+    phone: Optional[str]
+    website: Optional[str]
+    amenities: List[str]
+    photos: List[str]
+    rating: float
+    review_count: int
+    status: str
+    created_at: str
+    distance: Optional[float] = None
+
+class LocationReviewCreate(BaseModel):
+    rating: float
+    comment: Optional[str] = None
+    photos: Optional[List[str]] = None
+    visit_date: Optional[datetime] = None
+    pet_types: Optional[List[str]] = None
+
+class LocationReviewResponse(BaseModel):
+    id: str
+    rating: float
+    comment: Optional[str]
+    photos: List[str]
+    visit_date: Optional[str]
+    pet_types: List[str]
+    created_at: str
+    author: str
+
+class NearbyLocationsRequest(BaseModel):
+    latitude: float
+    longitude: float
+    radius: float = 5.0
+    category: Optional[str] = None
+    rating_min: Optional[float] = None
+    limit: int = 50
+
+class LocationSearchRequest(BaseModel):
+    query: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    category: Optional[str] = None
+    amenities: Optional[List[str]] = None
+    rating_min: Optional[float] = None
+    max_distance: Optional[float] = None
+    page: int = 1
+    limit: int = 20
+
 # JWT authentication dependency
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)):
     """Get current authenticated user from JWT token"""
@@ -180,7 +247,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         )
 
 # Optional authentication dependency (for public endpoints)
-async def get_current_user_optional(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)):
+async def get_current_user_optional(credentials: Optional[HTTPAuthorizationCredentials] = Depends(HTTPBearer(auto_error=False)), db: Session = Depends(get_db)):
     """Get current user if authenticated, otherwise return None"""
     try:
         if not credentials:
@@ -556,3 +623,185 @@ async def create_post(post_data: PostCreate, db: Session = Depends(get_db), curr
         "author_name": author.name if author else current_user.name,
         "pet_name": pet.name if pet else None
     }
+
+# Location endpoints
+@router.post("/locations/nearby", response_model=List[LocationResponse])
+async def get_nearby_locations(
+    request: NearbyLocationsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_optional)
+):
+    """Get pet-friendly locations near a specific coordinate"""
+    locations = location_service.get_nearby_locations(
+        db=db,
+        latitude=request.latitude,
+        longitude=request.longitude,
+        radius=request.radius,
+        category=request.category,
+        rating_min=request.rating_min,
+        limit=request.limit
+    )
+    return locations
+
+@router.get("/locations/search", response_model=dict)
+async def search_locations(
+    query: Optional[str] = None,
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    category: Optional[str] = None,
+    amenities: Optional[str] = None,  # Comma-separated list
+    rating_min: Optional[float] = None,
+    max_distance: Optional[float] = None,
+    page: int = 1,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_optional)
+):
+    """Search pet-friendly locations with various filters"""
+    # Parse amenities from comma-separated string
+    amenities_list = amenities.split(",") if amenities else None
+    
+    results = location_service.search_locations(
+        db=db,
+        query=query,
+        latitude=latitude,
+        longitude=longitude,
+        category=category,
+        amenities=amenities_list,
+        rating_min=rating_min,
+        max_distance=max_distance,
+        page=page,
+        limit=limit
+    )
+    return results
+
+
+
+
+
+@router.get("/locations/categories")
+async def get_location_categories(
+    current_user: User = Depends(get_current_user_optional)
+):
+    """Get available location categories"""
+    categories = [
+        "restaurant",
+        "park",
+        "hotel",
+        "veterinary",
+        "grooming",
+        "pet_store",
+        "beach",
+        "hiking_trail",
+        "cafe",
+        "shopping_center",
+        "other"
+    ]
+    return {"categories": categories}
+
+@router.get("/locations/{location_id}", response_model=LocationResponse)
+async def get_location(
+    location_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_optional)
+):
+    """Get a specific location by ID with reviews"""
+    location = location_service.get_location_by_id(db, location_id)
+    if not location:
+        raise HTTPException(status_code=404, detail="Location not found")
+    return location
+
+@router.post("/locations", response_model=LocationResponse)
+async def create_location(
+    location_data: LocationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new pet-friendly location"""
+    location = location_service.create_location(
+        db=db,
+        user_id=current_user.id,
+        name=location_data.name,
+        address=location_data.address,
+        latitude=location_data.latitude,
+        longitude=location_data.longitude,
+        category=location_data.category,
+        description=location_data.description,
+        phone=location_data.phone,
+        website=location_data.website,
+        amenities=location_data.amenities,
+        photos=location_data.photos
+    )
+    return location_service._location_to_dict(location)
+
+@router.post("/locations/{location_id}/reviews", response_model=LocationReviewResponse)
+async def create_location_review(
+    location_id: str,
+    review_data: LocationReviewCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a review for a location"""
+    # Check if location exists
+    location = db.query(PetFriendlyLocation).filter(
+        PetFriendlyLocation.id == location_id
+    ).first()
+    if not location:
+        raise HTTPException(status_code=404, detail="Location not found")
+    
+    # Check if user already reviewed this location
+    existing_review = db.query(LocationReview).filter(
+        LocationReview.location_id == location_id,
+        LocationReview.user_id == current_user.id
+    ).first()
+    if existing_review:
+        raise HTTPException(status_code=400, detail="You have already reviewed this location")
+    
+    review = location_service.create_review(
+        db=db,
+        location_id=location_id,
+        user_id=current_user.id,
+        rating=review_data.rating,
+        comment=review_data.comment,
+        photos=review_data.photos,
+        visit_date=review_data.visit_date,
+        pet_types=review_data.pet_types
+    )
+    return location_service._review_to_dict(review, db)
+
+@router.get("/locations/{location_id}/reviews", response_model=dict)
+async def get_location_reviews(
+    location_id: str,
+    page: int = 1,
+    limit: int = 10,
+    sort: str = "newest",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_optional)
+):
+    """Get reviews for a specific location"""
+    # Check if location exists
+    location = db.query(PetFriendlyLocation).filter(
+        PetFriendlyLocation.id == location_id
+    ).first()
+    if not location:
+        raise HTTPException(status_code=404, detail="Location not found")
+    
+    reviews = location_service.get_location_reviews(
+        db=db,
+        location_id=location_id,
+        page=page,
+        limit=limit,
+        sort=sort
+    )
+    return reviews
+
+@router.post("/locations/geocode")
+async def geocode_address(
+    address: str,
+    current_user: User = Depends(get_current_user_optional)
+):
+    """Convert address to coordinates"""
+    coordinates = location_service.geocode_address(address)
+    if not coordinates:
+        raise HTTPException(status_code=404, detail="Address not found")
+    return coordinates

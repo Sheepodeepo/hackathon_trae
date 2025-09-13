@@ -12,3 +12,4 @@ passlib[bcrypt]==1.7.4
 pandas==2.1.4
 numpy==1.25.2
 python-dateutil==2.8.2
+geopy==2.4.1

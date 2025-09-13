@@ -115,3 +115,46 @@ class SymptomAnalysis(Base):
     
     # Relationships
     pet = relationship("Pet", back_populates="symptom_analyses")
+
+class PetFriendlyLocation(Base):
+    __tablename__ = "pet_friendly_locations"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    name = Column(String, nullable=False)
+    address = Column(String, nullable=False)
+    latitude = Column(Float, nullable=False)
+    longitude = Column(Float, nullable=False)
+    category = Column(String, nullable=False)  # 'park', 'restaurant', 'hotel', 'store', 'vet', 'grooming', 'beach', 'trail', 'cafe'
+    description = Column(Text, nullable=True)
+    phone = Column(String, nullable=True)
+    website = Column(String, nullable=True)
+    amenities = Column(Text, nullable=True)  # JSON string: ["water_bowls", "leash_free_area", "pet_menu", "outdoor_seating"]
+    photos = Column(Text, nullable=True)  # JSON string: ["url1", "url2"]
+    avg_rating = Column(Float, default=0.0)
+    review_count = Column(Integer, default=0)
+    status = Column(String, default="pending")  # 'pending', 'approved', 'rejected'
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    submitter = relationship("User")
+    reviews = relationship("LocationReview", back_populates="location")
+
+class LocationReview(Base):
+    __tablename__ = "location_reviews"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    location_id = Column(String, ForeignKey("pet_friendly_locations.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    rating = Column(Float, nullable=False)  # 1-5 rating
+    comment = Column(Text, nullable=True)
+    photos = Column(Text, nullable=True)  # JSON string: ["url1", "url2"]
+    visit_date = Column(DateTime, nullable=True)
+    pet_types = Column(Text, nullable=True)  # JSON string: ["dog", "cat"]
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    location = relationship("PetFriendlyLocation", back_populates="reviews")
+    reviewer = relationship("User")
