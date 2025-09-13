@@ -41,12 +41,13 @@ graph TD
 ## 3. Route Definitions
 | Route | Purpose |
 |-------|----------|
-| / | Dashboard page, displays pet overview and quick actions |
-| /pet/[id] | Individual pet profile with health history and AI recommendations |
-| /health-log | Health logging form for food, water, and symptoms |
-| /community | Community feed for sharing pet updates |
-| /add-pet | Form to register a new pet |
-| /ai-recommendations | Dedicated page for AI-generated pet care advice |
+| / | Dashboard page with health overview cards showing vaccinations, medications, appointments, and health scores |
+| /pet/[id] | Individual pet profile with comprehensive health metrics, weight tracking, and status indicators |
+| /vaccinations | Vaccination tracker with schedule management and due date reminders |
+| /medications | Medication manager with active medications and dosage schedules |
+| /appointments | Appointment scheduler for vet visits and health checkups |
+| /health-scoring | Health assessment page with scoring system and trend analysis |
+| /add-pet | Detailed pet registration form with health baseline setup |
 
 ## 4. API Definitions
 
@@ -62,7 +63,9 @@ Request:
 | name | string | true | Pet's name |
 | breed | string | true | Pet's breed |
 | age | number | true | Pet's age in years |
+| weight | number | true | Pet's weight |
 | photo_url | string | false | URL to pet's photo |
+| last_checkup | string | false | Last vet checkup date |
 
 Response:
 | Param Name | Param Type | Description |
@@ -71,28 +74,74 @@ Response:
 | name | string | Pet's name |
 | breed | string | Pet's breed |
 | age | number | Pet's age |
+| weight | number | Pet's weight |
+| health_score | number | Calculated health score (0-100) |
 | created_at | string | Creation timestamp |
 
-**Health Logging**
+**Vaccination Management**
 ```
-POST /api/health-logs
+POST /api/vaccinations
 ```
 Request:
 | Param Name | Param Type | isRequired | Description |
 |------------|------------|------------|-------------|
 | pet_id | string | true | Pet identifier |
-| log_type | string | true | Type: 'food', 'water', 'symptoms' |
-| description | string | true | Log description |
-| date | string | true | Log date (ISO format) |
+| vaccine_name | string | true | Vaccination name (e.g., 'Rabies booster') |
+| due_date | string | true | Due date (ISO format) |
+| status | string | true | Status: 'due', 'completed', 'overdue' |
 
 Response:
 | Param Name | Param Type | Description |
 |------------|------------|-------------|
-| id | string | Log entry identifier |
+| id | string | Vaccination record identifier |
 | pet_id | string | Associated pet ID |
-| log_type | string | Log type |
-| description | string | Log description |
-| date | string | Log date |
+| vaccine_name | string | Vaccination name |
+| due_date | string | Due date |
+| status | string | Current status |
+
+**Medication Management**
+```
+POST /api/medications
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| medication_name | string | true | Medication name |
+| dosage | string | true | Dosage information |
+| frequency | string | true | Frequency (e.g., 'twice daily') |
+| next_dose | string | true | Next dose time |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Medication record identifier |
+| pet_id | string | Associated pet ID |
+| medication_name | string | Medication name |
+| dosage | string | Dosage information |
+| next_dose | string | Next scheduled dose |
+
+**Appointment Management**
+```
+POST /api/appointments
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| appointment_date | string | true | Appointment date and time |
+| vet_name | string | true | Veterinarian name |
+| purpose | string | true | Appointment purpose |
+| status | string | true | Status: 'scheduled', 'completed', 'cancelled' |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Appointment identifier |
+| pet_id | string | Associated pet ID |
+| appointment_date | string | Scheduled date and time |
+| vet_name | string | Veterinarian name |
+| purpose | string | Appointment purpose |
 
 **AI Recommendations**
 ```
@@ -157,9 +206,10 @@ graph TD
 ```mermaid
 erDiagram
     USERS ||--o{ PETS : owns
-    PETS ||--o{ HEALTH_LOGS : has
-    USERS ||--o{ POSTS : creates
-    PETS ||--o{ POSTS : features
+    PETS ||--o{ VACCINATIONS : has
+    PETS ||--o{ MEDICATIONS : has
+    PETS ||--o{ APPOINTMENTS : has
+    PETS ||--o{ HEALTH_SCORES : has
     
     USERS {
         string id PK
@@ -175,26 +225,49 @@ erDiagram
         string name
         string breed
         integer age
+        float weight
         string photo_url
+        datetime last_checkup
+        integer health_score
         datetime created_at
     }
     
-    HEALTH_LOGS {
+    VACCINATIONS {
         string id PK
         string pet_id FK
-        string log_type
-        string description
-        datetime log_date
+        string vaccine_name
+        datetime due_date
+        string status
         datetime created_at
     }
     
-    POSTS {
+    MEDICATIONS {
         string id PK
-        string user_id FK
         string pet_id FK
-        string content
-        string image_url
+        string medication_name
+        string dosage
+        string frequency
+        datetime next_dose
+        string status
         datetime created_at
+    }
+    
+    APPOINTMENTS {
+        string id PK
+        string pet_id FK
+        datetime appointment_date
+        string vet_name
+        string purpose
+        string status
+        datetime created_at
+    }
+    
+    HEALTH_SCORES {
+        string id PK
+        string pet_id FK
+        integer score
+        string assessment
+        datetime recorded_at
     }
 ```
 
