@@ -36,21 +36,24 @@ graph TD
 - Frontend: Next.js@14 + TypeScript + Tailwind CSS + Shadcn/ui + React Hook Form + SWR
 - Backend: FastAPI + Python + Pydantic + CORS middleware + JWT Authentication + Passlib
 - Database: SQLite (file-based)
-- External Services: OpenAI API (GPT-3.5-turbo)
+- External Services: OpenAI API (GPT-3.5-turbo), Google Maps API (for location services)
 - Authentication: JWT tokens with bcrypt password hashing
 - Data Analysis: Pandas + NumPy for statistical analysis
 - Charts: Chart.js integration for frontend visualization
+- Geolocation: Geopy for distance calculations and location processing
 
 ## 3. Route Definitions
 | Route | Purpose |
 |-------|----------|
-| / | Dashboard page with health overview cards showing vaccinations, medications, appointments, and health scores |
-| /pet/[id] | Individual pet profile with comprehensive health metrics, weight tracking, and status indicators |
-| /vaccinations | Vaccination tracker with schedule management and due date reminders |
-| /medications | Medication manager with active medications and dosage schedules |
-| /appointments | Appointment scheduler for vet visits and health checkups |
-| /health-scoring | Health assessment page with scoring system and trend analysis |
-| /add-pet | Detailed pet registration form with health baseline setup |
+| / | Dashboard page, displays pet overview and quick actions |
+| /pet/[id] | Individual pet profile with health history and AI recommendations |
+| /health-log | Health logging form for food, water, and symptoms |
+| /community | Community feed for sharing pet updates |
+| /add-pet | Form to register a new pet |
+| /ai-recommendations | Dedicated page for AI-generated pet care advice |
+| /pet-map | Pet-friendly locations map with search and filtering |
+| /location/[id] | Individual location details with reviews and photos |
+| /add-location | Form to submit new pet-friendly locations |
 
 ## 4. API Definitions
 
@@ -66,9 +69,7 @@ Request:
 | name | string | true | Pet's name |
 | breed | string | true | Pet's breed |
 | age | number | true | Pet's age in years |
-| weight | number | true | Pet's weight |
 | photo_url | string | false | URL to pet's photo |
-| last_checkup | string | false | Last vet checkup date |
 
 Response:
 | Param Name | Param Type | Description |
@@ -77,74 +78,28 @@ Response:
 | name | string | Pet's name |
 | breed | string | Pet's breed |
 | age | number | Pet's age |
-| weight | number | Pet's weight |
-| health_score | number | Calculated health score (0-100) |
 | created_at | string | Creation timestamp |
 
-**Vaccination Management**
+**Health Logging**
 ```
-POST /api/vaccinations
-```
-Request:
-| Param Name | Param Type | isRequired | Description |
-|------------|------------|------------|-------------|
-| pet_id | string | true | Pet identifier |
-| vaccine_name | string | true | Vaccination name (e.g., 'Rabies booster') |
-| due_date | string | true | Due date (ISO format) |
-| status | string | true | Status: 'due', 'completed', 'overdue' |
-
-Response:
-| Param Name | Param Type | Description |
-|------------|------------|-------------|
-| id | string | Vaccination record identifier |
-| pet_id | string | Associated pet ID |
-| vaccine_name | string | Vaccination name |
-| due_date | string | Due date |
-| status | string | Current status |
-
-**Medication Management**
-```
-POST /api/medications
+POST /api/health-logs
 ```
 Request:
 | Param Name | Param Type | isRequired | Description |
 |------------|------------|------------|-------------|
 | pet_id | string | true | Pet identifier |
-| medication_name | string | true | Medication name |
-| dosage | string | true | Dosage information |
-| frequency | string | true | Frequency (e.g., 'twice daily') |
-| next_dose | string | true | Next dose time |
+| log_type | string | true | Type: 'food', 'water', 'symptoms' |
+| description | string | true | Log description |
+| date | string | true | Log date (ISO format) |
 
 Response:
 | Param Name | Param Type | Description |
 |------------|------------|-------------|
-| id | string | Medication record identifier |
+| id | string | Log entry identifier |
 | pet_id | string | Associated pet ID |
-| medication_name | string | Medication name |
-| dosage | string | Dosage information |
-| next_dose | string | Next scheduled dose |
-
-**Appointment Management**
-```
-POST /api/appointments
-```
-Request:
-| Param Name | Param Type | isRequired | Description |
-|------------|------------|------------|-------------|
-| pet_id | string | true | Pet identifier |
-| appointment_date | string | true | Appointment date and time |
-| vet_name | string | true | Veterinarian name |
-| purpose | string | true | Appointment purpose |
-| status | string | true | Status: 'scheduled', 'completed', 'cancelled' |
-
-Response:
-| Param Name | Param Type | Description |
-|------------|------------|-------------|
-| id | string | Appointment identifier |
-| pet_id | string | Associated pet ID |
-| appointment_date | string | Scheduled date and time |
-| vet_name | string | Veterinarian name |
-| purpose | string | Appointment purpose |
+| log_type | string | Log type |
+| description | string | Log description |
+| date | string | Log date |
 
 **User Authentication**
 ```
@@ -280,6 +235,132 @@ Response:
 | created_at | string | Creation timestamp |
 | author | string | Post author |
 
+**Pet-Friendly Locations**
+```
+GET /api/locations/nearby
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| latitude | float | true | User's current latitude |
+| longitude | float | true | User's current longitude |
+| radius | float | false | Search radius in kilometers (default: 5) |
+| category | string | false | Location category filter |
+| rating_min | float | false | Minimum rating filter (1-5) |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| locations | array | List of nearby pet-friendly locations |
+| total_count | number | Total number of locations found |
+| search_radius | float | Actual search radius used |
+
+```
+POST /api/locations
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| name | string | true | Location name |
+| address | string | true | Full address |
+| latitude | float | true | Location latitude |
+| longitude | float | true | Location longitude |
+| category | string | true | Category: 'park', 'restaurant', 'hotel', 'store', 'vet', 'grooming' |
+| description | string | false | Location description |
+| phone | string | false | Contact phone number |
+| website | string | false | Website URL |
+| amenities | array | false | List of pet amenities |
+| photos | array | false | Array of photo URLs |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Location identifier |
+| name | string | Location name |
+| status | string | Approval status |
+| created_at | string | Creation timestamp |
+
+```
+GET /api/locations/{location_id}
+```
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Location identifier |
+| name | string | Location name |
+| address | string | Full address |
+| coordinates | object | Latitude and longitude |
+| category | string | Location category |
+| description | string | Location description |
+| amenities | array | Pet amenities available |
+| photos | array | Location photos |
+| rating | float | Average rating (1-5) |
+| review_count | number | Total number of reviews |
+| reviews | array | Recent reviews |
+
+**Location Reviews**
+```
+POST /api/locations/{location_id}/reviews
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| rating | float | true | Rating (1-5) |
+| comment | string | false | Review comment |
+| photos | array | false | Review photos |
+| visit_date | string | false | Date of visit |
+| pet_types | array | false | Types of pets brought |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| id | string | Review identifier |
+| rating | float | Review rating |
+| comment | string | Review comment |
+| created_at | string | Creation timestamp |
+| author | string | Review author name |
+
+```
+GET /api/locations/{location_id}/reviews
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| page | number | false | Page number (default: 1) |
+| limit | number | false | Reviews per page (default: 10) |
+| sort | string | false | Sort by: 'newest', 'oldest', 'rating_high', 'rating_low' |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| reviews | array | List of reviews |
+| pagination | object | Pagination information |
+| average_rating | float | Average rating for location |
+
+**Location Search & Filtering**
+```
+GET /api/locations/search
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| query | string | false | Search query (name, address) |
+| latitude | float | false | Center latitude for distance sorting |
+| longitude | float | false | Center longitude for distance sorting |
+| category | string | false | Category filter |
+| amenities | array | false | Required amenities filter |
+| rating_min | float | false | Minimum rating filter |
+| max_distance | float | false | Maximum distance in km |
+| page | number | false | Page number |
+| limit | number | false | Results per page |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| locations | array | Filtered location results |
+| pagination | object | Pagination information |
+| filters_applied | object | Summary of applied filters |
+
 ## 5. Server Architecture Diagram
 
 ```mermaid
@@ -292,10 +373,13 @@ graph TD
     E --> G[AI Service Layer]
     E --> H[Analytics Service]
     E --> I[Auth Service]
+    E --> N[Location Service]
     F --> J[(SQLite Database)]
     G --> K[OpenAI API]
     H --> L[Pandas/NumPy]
     I --> M[JWT Tokens]
+    N --> O[Google Maps API]
+    N --> P[Geopy Library]
     
     subgraph "FastAPI Backend"
         B
@@ -306,14 +390,20 @@ graph TD
         G
         H
         I
+        N
     end
     
     subgraph "Data Processing"
         L
+        P
     end
     
     subgraph "Authentication"
         M
+    end
+    
+    subgraph "External Location Services"
+        O
     end
 ```
 
@@ -325,15 +415,14 @@ graph TD
 erDiagram
     USERS ||--o{ PETS : owns
     PETS ||--o{ HEALTH_LOGS : has
-    PETS ||--o{ VACCINATIONS : has
-    PETS ||--o{ MEDICATIONS : has
-    PETS ||--o{ APPOINTMENTS : has
-    PETS ||--o{ HEALTH_SCORES : has
     USERS ||--o{ POSTS : creates
     PETS ||--o{ POSTS : features
     PETS ||--o{ CARE_PLANS : has
     PETS ||--o{ SYMPTOM_ANALYSES : has
     USERS ||--o{ USER_SESSIONS : has
+    USERS ||--o{ PET_FRIENDLY_LOCATIONS : submits
+    USERS ||--o{ LOCATION_REVIEWS : writes
+    PET_FRIENDLY_LOCATIONS ||--o{ LOCATION_REVIEWS : receives
     
     USERS {
         string id PK
@@ -359,23 +448,11 @@ erDiagram
         string name
         string breed
         integer age
-        float weight
         string photo_url
         float weight
         string gender
-        datetime last_checkup
-        integer health_score
         datetime created_at
         datetime updated_at
-    }
-    
-    VACCINATIONS {
-        string id PK
-        string pet_id FK
-        string vaccine_name
-        datetime due_date
-        string status
-        datetime created_at
     }
     
     HEALTH_LOGS {
@@ -393,9 +470,9 @@ erDiagram
         string id PK
         string pet_id FK
         string title
-        string description
-        string schedule
-        string milestones
+        text description
+        json schedule
+        json milestones
         string status
         datetime created_at
         datetime updated_at
@@ -404,10 +481,10 @@ erDiagram
     SYMPTOM_ANALYSES {
         string id PK
         string pet_id FK
-        string symptoms
+        json symptoms
         string severity
-        string analysis
-        string recommendations
+        text analysis
+        json recommendations
         string urgency
         boolean vet_required
         datetime created_at
@@ -422,33 +499,37 @@ erDiagram
         datetime created_at
     }
     
-    MEDICATIONS {
+    PET_FRIENDLY_LOCATIONS {
         string id PK
-        string pet_id FK
-        string medication_name
-        string dosage
-        string frequency
-        datetime next_dose
+        string user_id FK
+        string name
+        string address
+        float latitude
+        float longitude
+        string category
+        text description
+        string phone
+        string website
+        json amenities
+        json photos
+        float avg_rating
+        integer review_count
         string status
         datetime created_at
+        datetime updated_at
     }
     
-    APPOINTMENTS {
+    LOCATION_REVIEWS {
         string id PK
-        string pet_id FK
-        datetime appointment_date
-        string vet_name
-        string purpose
-        string status
+        string location_id FK
+        string user_id FK
+        float rating
+        text comment
+        json photos
+        date visit_date
+        json pet_types
         datetime created_at
-    }
-    
-    HEALTH_SCORES {
-        string id PK
-        string pet_id FK
-        integer score
-        string assessment
-        datetime recorded_at
+        datetime updated_at
     }
 ```
 
@@ -581,6 +662,115 @@ CREATE INDEX idx_posts_created_at ON posts(created_at DESC);
 CREATE INDEX idx_posts_user_id ON posts(user_id);
 ```
 
+**Pet-Friendly Locations Table**
+```sql
+CREATE TABLE pet_friendly_locations (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('park', 'restaurant', 'hotel', 'store', 'vet', 'grooming', 'beach', 'trail', 'cafe')),
+    description TEXT,
+    phone TEXT,
+    website TEXT,
+    amenities TEXT, -- JSON string: ["water_bowls", "leash_free_area", "pet_menu", "outdoor_seating"]
+    photos TEXT, -- JSON string: ["url1", "url2"]
+    avg_rating REAL DEFAULT 0.0,
+    review_count INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_locations_coordinates ON pet_friendly_locations(latitude, longitude);
+CREATE INDEX idx_locations_category ON pet_friendly_locations(category);
+CREATE INDEX idx_locations_rating ON pet_friendly_locations(avg_rating DESC);
+CREATE INDEX idx_locations_status ON pet_friendly_locations(status);
+CREATE INDEX idx_locations_user_id ON pet_friendly_locations(user_id);
+```
+
+**Location Reviews Table**
+```sql
+CREATE TABLE location_reviews (
+    id TEXT PRIMARY KEY,
+    location_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    rating REAL NOT NULL CHECK (rating >= 1.0 AND rating <= 5.0),
+    comment TEXT,
+    photos TEXT, -- JSON string: ["url1", "url2"]
+    visit_date DATE,
+    pet_types TEXT, -- JSON string: ["dog", "cat"]
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (location_id) REFERENCES pet_friendly_locations(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE(location_id, user_id) -- One review per user per location
+);
+
+CREATE INDEX idx_reviews_location_id ON location_reviews(location_id);
+CREATE INDEX idx_reviews_user_id ON location_reviews(user_id);
+CREATE INDEX idx_reviews_rating ON location_reviews(rating DESC);
+CREATE INDEX idx_reviews_created_at ON location_reviews(created_at DESC);
+```
+
+**Triggers for Rating Updates**
+```sql
+-- Trigger to update average rating when review is added
+CREATE TRIGGER update_location_rating_insert
+AFTER INSERT ON location_reviews
+BEGIN
+    UPDATE pet_friendly_locations 
+    SET avg_rating = (
+        SELECT AVG(rating) 
+        FROM location_reviews 
+        WHERE location_id = NEW.location_id
+    ),
+    review_count = (
+        SELECT COUNT(*) 
+        FROM location_reviews 
+        WHERE location_id = NEW.location_id
+    ),
+    updated_at = CURRENT_TIMESTAMP
+    WHERE id = NEW.location_id;
+END;
+
+-- Trigger to update average rating when review is updated
+CREATE TRIGGER update_location_rating_update
+AFTER UPDATE ON location_reviews
+BEGIN
+    UPDATE pet_friendly_locations 
+    SET avg_rating = (
+        SELECT AVG(rating) 
+        FROM location_reviews 
+        WHERE location_id = NEW.location_id
+    ),
+    updated_at = CURRENT_TIMESTAMP
+    WHERE id = NEW.location_id;
+END;
+
+-- Trigger to update average rating when review is deleted
+CREATE TRIGGER update_location_rating_delete
+AFTER DELETE ON location_reviews
+BEGIN
+    UPDATE pet_friendly_locations 
+    SET avg_rating = COALESCE((
+        SELECT AVG(rating) 
+        FROM location_reviews 
+        WHERE location_id = OLD.location_id
+    ), 0.0),
+    review_count = (
+        SELECT COUNT(*) 
+        FROM location_reviews 
+        WHERE location_id = OLD.location_id
+    ),
+    updated_at = CURRENT_TIMESTAMP
+    WHERE id = OLD.location_id;
+END;
+```
+
 **Initial Data**
 ```sql
 -- Sample user for testing
@@ -594,4 +784,17 @@ VALUES ('pet1', 'user1', 'Buddy', 'Golden Retriever', 3);
 -- Sample health log
 INSERT INTO health_logs (id, pet_id, log_type, description, log_date) 
 VALUES ('log1', 'pet1', 'food', 'Fed morning kibble - 2 cups', datetime('now'));
+
+-- Sample pet-friendly locations
+INSERT INTO pet_friendly_locations (id, user_id, name, address, latitude, longitude, category, description, amenities, status) 
+VALUES 
+('loc1', 'user1', 'Central Park Dog Run', '840 5th Ave, New York, NY 10065', 40.7829, -73.9654, 'park', 'Large off-leash dog area with separate sections for large and small dogs', '["leash_free_area", "water_bowls", "waste_bags"]', 'approved'),
+('loc2', 'user1', 'The Dog Cafe', '123 Pet Street, San Francisco, CA', 37.7749, -122.4194, 'cafe', 'Pet-friendly cafe with special dog menu and outdoor seating', '["pet_menu", "outdoor_seating", "water_bowls"]', 'approved'),
+('loc3', 'user1', 'Happy Tails Veterinary Clinic', '456 Animal Ave, Los Angeles, CA', 34.0522, -118.2437, 'vet', 'Full-service veterinary clinic with emergency care', '["emergency_care", "parking", "grooming"]', 'approved');
+
+-- Sample reviews
+INSERT INTO location_reviews (id, location_id, user_id, rating, comment, visit_date, pet_types) 
+VALUES 
+('rev1', 'loc1', 'user1', 4.5, 'Great place for dogs to run and play. Very clean and well-maintained.', '2024-01-15', '["dog"]'),
+('rev2', 'loc2', 'user1', 5.0, 'Amazing pet-friendly cafe! My dog loved the special treats.', '2024-01-10', '["dog"]');
 ```
