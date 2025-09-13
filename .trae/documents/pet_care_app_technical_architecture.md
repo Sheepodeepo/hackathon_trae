@@ -34,9 +34,12 @@ graph TD
 
 ## 2. Technology Description
 - Frontend: Next.js@14 + TypeScript + Tailwind CSS + Shadcn/ui + React Hook Form + SWR
-- Backend: FastAPI + Python + Pydantic + CORS middleware
+- Backend: FastAPI + Python + Pydantic + CORS middleware + JWT Authentication + Passlib
 - Database: SQLite (file-based)
 - External Services: OpenAI API (GPT-3.5-turbo)
+- Authentication: JWT tokens with bcrypt password hashing
+- Data Analysis: Pandas + NumPy for statistical analysis
+- Charts: Chart.js integration for frontend visualization
 
 ## 3. Route Definitions
 | Route | Purpose |
@@ -94,7 +97,104 @@ Response:
 | description | string | Log description |
 | date | string | Log date |
 
-**AI Recommendations**
+**User Authentication**
+```
+POST /api/auth/register
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| email | string | true | User email address |
+| password | string | true | User password (min 8 chars) |
+| name | string | true | User display name |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| access_token | string | JWT access token |
+| token_type | string | Token type (bearer) |
+| user | object | User information |
+
+```
+POST /api/auth/login
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| email | string | true | User email |
+| password | string | true | User password |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| access_token | string | JWT access token |
+| token_type | string | Token type (bearer) |
+| user | object | User information |
+
+**Data Analytics**
+```
+GET /api/analytics/health-trends/{pet_id}
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| period | string | false | Time period: 'week', 'month', 'year' |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| trends | object | Health trend data by category |
+| statistics | object | Summary statistics |
+| charts | object | Chart data for visualization |
+
+```
+GET /api/analytics/dashboard/{user_id}
+```
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| total_pets | number | Total number of pets |
+| recent_logs | array | Recent health log summary |
+| health_score | number | Overall health score |
+| alerts | array | Health alerts and reminders |
+
+**Advanced AI Features**
+```
+POST /api/ai/symptom-analysis
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| symptoms | array | List of observed symptoms |
+| severity | string | true | 'mild', 'moderate', 'severe' |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| analysis | object | AI symptom analysis |
+| recommendations | array | Specific care recommendations |
+| urgency | string | Urgency level |
+| vet_required | boolean | Whether vet visit is recommended |
+
+```
+POST /api/ai/care-plan
+```
+Request:
+| Param Name | Param Type | isRequired | Description |
+|------------|------------|------------|-------------|
+| pet_id | string | true | Pet identifier |
+| goals | array | false | Specific care goals |
+
+Response:
+| Param Name | Param Type | Description |
+|------------|------------|-------------|
+| plan | object | Personalized care plan |
+| schedule | array | Daily/weekly care schedule |
+| milestones | array | Health milestones to track |
+
+**AI Recommendations (Enhanced)**
 ```
 POST /api/ai/recommendations
 ```
@@ -103,12 +203,14 @@ Request:
 |------------|------------|------------|-------------|
 | pet_id | string | true | Pet identifier |
 | question | string | false | Specific question (optional) |
+| context | string | false | Additional context |
 
 Response:
 | Param Name | Param Type | Description |
 |------------|------------|-------------|
 | recommendations | array | List of AI-generated advice |
 | confidence | number | Confidence score (0-1) |
+| sources | array | Information sources used |
 
 **Community Posts**
 ```
@@ -134,12 +236,17 @@ Response:
 ```mermaid
 graph TD
     A[Next.js Frontend] --> B[FastAPI Router]
-    B --> C[Pydantic Models]
-    C --> D[Business Logic Layer]
-    D --> E[Database Layer]
-    D --> F[AI Service Layer]
-    E --> G[(SQLite Database)]
-    F --> H[OpenAI API]
+    B --> C[JWT Middleware]
+    C --> D[Pydantic Models]
+    D --> E[Business Logic Layer]
+    E --> F[Database Layer]
+    E --> G[AI Service Layer]
+    E --> H[Analytics Service]
+    E --> I[Auth Service]
+    F --> J[(SQLite Database)]
+    G --> K[OpenAI API]
+    H --> L[Pandas/NumPy]
+    I --> M[JWT Tokens]
     
     subgraph "FastAPI Backend"
         B
@@ -147,6 +254,17 @@ graph TD
         D
         E
         F
+        G
+        H
+        I
+    end
+    
+    subgraph "Data Processing"
+        L
+    end
+    
+    subgraph "Authentication"
+        M
     end
 ```
 
@@ -160,12 +278,25 @@ erDiagram
     PETS ||--o{ HEALTH_LOGS : has
     USERS ||--o{ POSTS : creates
     PETS ||--o{ POSTS : features
+    PETS ||--o{ CARE_PLANS : has
+    PETS ||--o{ SYMPTOM_ANALYSES : has
+    USERS ||--o{ USER_SESSIONS : has
     
     USERS {
         string id PK
         string email
         string name
         string password_hash
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+    
+    USER_SESSIONS {
+        string id PK
+        string user_id FK
+        string token_hash
+        datetime expires_at
         datetime created_at
     }
     
@@ -176,7 +307,10 @@ erDiagram
         string breed
         integer age
         string photo_url
+        float weight
+        string gender
         datetime created_at
+        datetime updated_at
     }
     
     HEALTH_LOGS {
@@ -184,7 +318,33 @@ erDiagram
         string pet_id FK
         string log_type
         string description
+        float value
+        string unit
         datetime log_date
+        datetime created_at
+    }
+    
+    CARE_PLANS {
+        string id PK
+        string pet_id FK
+        string title
+        text description
+        json schedule
+        json milestones
+        string status
+        datetime created_at
+        datetime updated_at
+    }
+    
+    SYMPTOM_ANALYSES {
+        string id PK
+        string pet_id FK
+        json symptoms
+        string severity
+        text analysis
+        json recommendations
+        string urgency
+        boolean vet_required
         datetime created_at
     }
     
@@ -200,20 +360,39 @@ erDiagram
 
 ### 6.2 Data Definition Language
 
-**Users Table**
+**Users Table (Enhanced)**
 ```sql
 CREATE TABLE users (
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     password_hash TEXT NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_active ON users(is_active);
 ```
 
-**Pets Table**
+**User Sessions Table**
+```sql
+CREATE TABLE user_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_sessions_user_id ON user_sessions(user_id);
+CREATE INDEX idx_sessions_token ON user_sessions(token_hash);
+CREATE INDEX idx_sessions_expires ON user_sessions(expires_at);
+```
+
+**Pets Table (Enhanced)**
 ```sql
 CREATE TABLE pets (
     id TEXT PRIMARY KEY,
@@ -222,27 +401,73 @@ CREATE TABLE pets (
     breed TEXT NOT NULL,
     age INTEGER NOT NULL,
     photo_url TEXT,
+    weight REAL,
+    gender TEXT CHECK (gender IN ('male', 'female', 'unknown')),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_pets_user_id ON pets(user_id);
+CREATE INDEX idx_pets_breed ON pets(breed);
 ```
 
-**Health Logs Table**
+**Health Logs Table (Enhanced)**
 ```sql
 CREATE TABLE health_logs (
     id TEXT PRIMARY KEY,
     pet_id TEXT NOT NULL,
-    log_type TEXT NOT NULL CHECK (log_type IN ('food', 'water', 'symptoms')),
+    log_type TEXT NOT NULL CHECK (log_type IN ('food', 'water', 'symptoms', 'exercise', 'medication', 'weight', 'temperature')),
     description TEXT NOT NULL,
+    value REAL,
+    unit TEXT,
     log_date DATETIME NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (pet_id) REFERENCES pets(id)
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_health_logs_pet_id ON health_logs(pet_id);
 CREATE INDEX idx_health_logs_date ON health_logs(log_date DESC);
+CREATE INDEX idx_health_logs_type ON health_logs(log_type);
+```
+
+**Care Plans Table**
+```sql
+CREATE TABLE care_plans (
+    id TEXT PRIMARY KEY,
+    pet_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    schedule TEXT, -- JSON string
+    milestones TEXT, -- JSON string
+    status TEXT DEFAULT 'active' CHECK (status IN ('active', 'completed', 'paused')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_care_plans_pet_id ON care_plans(pet_id);
+CREATE INDEX idx_care_plans_status ON care_plans(status);
+```
+
+**Symptom Analyses Table**
+```sql
+CREATE TABLE symptom_analyses (
+    id TEXT PRIMARY KEY,
+    pet_id TEXT NOT NULL,
+    symptoms TEXT NOT NULL, -- JSON string
+    severity TEXT NOT NULL CHECK (severity IN ('mild', 'moderate', 'severe')),
+    analysis TEXT,
+    recommendations TEXT, -- JSON string
+    urgency TEXT DEFAULT 'low' CHECK (urgency IN ('low', 'medium', 'high', 'emergency')),
+    vet_required BOOLEAN DEFAULT FALSE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_symptom_analyses_pet_id ON symptom_analyses(pet_id);
+CREATE INDEX idx_symptom_analyses_severity ON symptom_analyses(severity);
+CREATE INDEX idx_symptom_analyses_urgency ON symptom_analyses(urgency);
 ```
 
 **Posts Table**
