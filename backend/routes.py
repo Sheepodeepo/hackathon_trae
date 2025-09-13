@@ -409,6 +409,52 @@ async def create_health_log(log_data: HealthLogCreate, db: Session = Depends(get
     db.refresh(health_log)
     return health_log
 
+@router.get("/health-logs", response_model=List[HealthLogResponse])
+async def get_all_health_logs(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Get all health logs for the current user's pets"""
+    # Get all pets owned by the current user
+    user_pets = db.query(Pet).filter(Pet.user_id == current_user.id).all()
+    pet_ids = [pet.id for pet in user_pets]
+    
+    # Get all health logs for user's pets
+    health_logs = db.query(HealthLog).filter(HealthLog.pet_id.in_(pet_ids)).order_by(HealthLog.log_date.desc()).all()
+    return health_logs
+
+@router.get("/health-logs/{log_id}", response_model=HealthLogResponse)
+async def get_health_log(log_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Get a specific health log by ID"""
+    health_log = db.query(HealthLog).filter(HealthLog.id == log_id).first()
+    if not health_log:
+        raise HTTPException(status_code=404, detail="Health log not found")
+    
+    # Verify pet ownership
+    pet = db.query(Pet).filter(Pet.id == health_log.pet_id, Pet.user_id == current_user.id).first()
+    if not pet:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    return health_log
+
+@router.put("/health-logs/{log_id}", response_model=HealthLogResponse)
+async def update_health_log(log_id: str, log_data: HealthLogCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Update a health log"""
+    health_log = db.query(HealthLog).filter(HealthLog.id == log_id).first()
+    if not health_log:
+        raise HTTPException(status_code=404, detail="Health log not found")
+    
+    # Verify pet ownership
+    pet = db.query(Pet).filter(Pet.id == health_log.pet_id, Pet.user_id == current_user.id).first()
+    if not pet:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Update health log
+    health_log.log_type = log_data.log_type
+    health_log.description = log_data.description
+    health_log.log_date = log_data.log_date
+    
+    db.commit()
+    db.refresh(health_log)
+    return health_log
+
 @router.delete("/health-logs/{log_id}")
 async def delete_health_log(log_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     health_log = db.query(HealthLog).filter(HealthLog.id == log_id).first()

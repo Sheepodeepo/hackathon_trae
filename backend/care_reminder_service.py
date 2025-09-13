@@ -148,40 +148,73 @@ class CareReminderService:
         else:
             return None
     
-    def get_reminder_statistics(self, db: Session, user_id: str) -> dict:
+    def get_user_reminders(self, db: Session, user_id: str, pet_id: Optional[str] = None, 
+                          reminder_type: Optional[str] = None, status: Optional[str] = None,
+                          upcoming_days: Optional[int] = None) -> List[dict]:
+        """Get care reminders for a user with optional filters"""
+        query = db.query(CareReminder).join(Pet).filter(Pet.user_id == user_id)
+        
+        if pet_id:
+            query = query.filter(CareReminder.pet_id == pet_id)
+        
+        if reminder_type:
+            query = query.filter(CareReminder.reminder_type == reminder_type)
+        
+        if status:
+            query = query.filter(CareReminder.status == status)
+        
+        if upcoming_days is not None:
+            end_date = datetime.now() + timedelta(days=upcoming_days)
+            query = query.filter(CareReminder.due_date <= end_date)
+        
+        reminders = query.order_by(CareReminder.due_date.asc()).all()
+        
+        return [{
+            "id": str(reminder.id),
+            "pet_id": str(reminder.pet_id),
+            "pet_name": reminder.pet.name,
+            "reminder_type": reminder.reminder_type,
+            "title": reminder.title,
+            "description": reminder.description,
+            "due_date": reminder.due_date.isoformat() if reminder.due_date else None,
+            "status": reminder.status,
+            "frequency": reminder.frequency,
+            "frequency_value": reminder.frequency_value,
+            "created_at": reminder.created_at.isoformat() if reminder.created_at else None,
+            "completed_at": reminder.completed_at.isoformat() if reminder.completed_at else None,
+            "completion_notes": reminder.completion_notes
+        } for reminder in reminders]
+
+    def get_reminder_stats(self, db: Session, user_id: str, pet_id: Optional[str] = None, days: int = 30) -> dict:
         """Get reminder statistics for a user"""
-        total_reminders = db.query(CareReminder).filter(
-            CareReminder.user_id == user_id,
-            CareReminder.is_active == True
+        query = db.query(CareReminder).join(Pet).filter(Pet.user_id == user_id)
+        
+        if pet_id:
+            query = query.filter(CareReminder.pet_id == pet_id)
+        
+        # Get date range
+        end_date = datetime.now()
+        start_date = end_date - timedelta(days=days)
+        
+        # Count by status
+        total = query.count()
+        completed = query.filter(CareReminder.status == "completed").count()
+        pending = query.filter(CareReminder.status == "pending").count()
+        overdue = query.filter(
+            CareReminder.status == "pending",
+            CareReminder.due_date < datetime.now()
         ).count()
         
-        completed_reminders = db.query(CareReminder).filter(
-            CareReminder.user_id == user_id,
-            CareReminder.is_active == True,
-            CareReminder.is_completed == True
-        ).count()
-        
-        overdue_reminders = db.query(CareReminder).filter(
-            CareReminder.user_id == user_id,
-            CareReminder.is_active == True,
-            CareReminder.is_completed == False,
-            CareReminder.due_date < datetime.utcnow()
-        ).count()
-        
-        upcoming_reminders = db.query(CareReminder).filter(
-            CareReminder.user_id == user_id,
-            CareReminder.is_active == True,
-            CareReminder.is_completed == False,
-            CareReminder.due_date >= datetime.utcnow(),
-            CareReminder.due_date <= datetime.utcnow() + timedelta(days=7)
-        ).count()
+        # Completion rate
+        completion_rate = (completed / total * 100) if total > 0 else 0
         
         return {
-            "total_reminders": total_reminders,
-            "completed_reminders": completed_reminders,
-            "overdue_reminders": overdue_reminders,
-            "upcoming_reminders": upcoming_reminders,
-            "completion_rate": (completed_reminders / total_reminders * 100) if total_reminders > 0 else 0
+            "total_reminders": total,
+            "completed": completed,
+            "pending": pending,
+            "overdue": overdue,
+            "completion_rate": round(completion_rate, 1),
+            "period_days": days
         }
 
 # Create service instance
