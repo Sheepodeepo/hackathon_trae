@@ -7,6 +7,8 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+.env 
+
 node_modules
 dist
 dist-ssr
@@ -26,3 +28,13 @@ dist-ssr
 
 .env
 .env.test
+
+#Python env files/folders
+backend/venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+*.sqlite
+*.sqlite3
